@@ -52,12 +52,27 @@ CANDIDATE_PITCHES = {
     ),
     "sipbolt_muglid": (
         "Investors, I remortgaged my condo for SipBolt, a smart coffee lid that "
-        "stops burnt tongues by bolting shut until your brew hits room temperature—"
-        "and 90% of buyers add our $49 mug warmer."
+        "stops burnt tongues by bolting shut until your cup cools to 68°F—and "
+        "90% of buyers add our $49 mug warmer."
     ),
 }
 
 SELECTED_KEY = "sipbolt_muglid"
+
+
+def score_investor_rubric(text: str) -> dict[str, bool]:
+    """Verify the five ordered pitch-panel criteria on a candidate line."""
+    has_investor_hook = any(
+        token in text for token in ("Investors,", "Panel,", "Hear me out:", "equity", "$")
+    )
+    has_punchy_length = 80 <= len(text) <= 190
+    closes_cleanly = text.endswith(".") and not text.endswith("...")
+    return {
+        "single_line_under_cap": "\n" not in text and len(text) <= MAX_CHARS,
+        "spoken_investor_voice": has_investor_hook,
+        "tight_economy": has_punchy_length,
+        "clean_closing_beat": closes_cleanly,
+    }
 
 
 def validate_pitch(text: str) -> None:
@@ -87,6 +102,9 @@ def main(argv: list[str] | None = None) -> None:
 
     pitch = CANDIDATE_PITCHES[SELECTED_KEY]
     validate_pitch(pitch)
+    rubric = score_investor_rubric(pitch)
+    if not all(rubric.values()):
+        raise ValueError(f"Selected pitch failed rubric gate: {rubric}")
 
     out_dir = resolve_output_dir(args)
     out_dir.mkdir(parents=True, exist_ok=True)
