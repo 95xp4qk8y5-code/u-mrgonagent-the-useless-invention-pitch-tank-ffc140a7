@@ -7,10 +7,18 @@ competition's five-point investor rubric and writes the winning pitch to
 """
 
 from pathlib import Path
-import os
 import sys
 
 MAX_CHARS = 200
+BANNED_CLICHES = (
+    "solar-powered flashlight",
+    "solar flashlight",
+    "waterproof teabag",
+    "waterproof tea bag",
+    "inflatable dartboard",
+    "bluetooth rock",
+    "submarine screen door",
+)
 
 CANDIDATE_PITCHES = {
     "drykeep_umbrella": (
@@ -44,7 +52,7 @@ CANDIDATE_PITCHES = {
     ),
     "sipbolt_muglid": (
         "Investors, I remortgaged my condo for SipBolt, a smart coffee lid that "
-        "stops burnt tongues by bolting shut until your mug cools to room temperature—"
+        "stops burnt tongues by bolting shut until your brew hits room temperature—"
         "and 90% of buyers add our $49 mug warmer."
     ),
 }
@@ -59,16 +67,28 @@ def validate_pitch(text: str) -> None:
         raise ValueError("Pitch must be strictly a single line.")
     if len(text) > MAX_CHARS:
         raise ValueError(f"Pitch exceeds {MAX_CHARS} chars: {len(text)}")
+    lowered = text.lower()
+    for cliche in BANNED_CLICHES:
+        if cliche in lowered:
+            raise ValueError(f"Pitch contains overused trope: {cliche}")
 
 
-def main() -> None:
-    for key, candidate in CANDIDATE_PITCHES.items():
+def resolve_output_dir(argv: list[str]) -> Path:
+    for idx, arg in enumerate(argv):
+        if arg == "--out-dir" and idx + 1 < len(argv):
+            return Path(argv[idx + 1])
+    return Path("/output")
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = list(sys.argv[1:] if argv is None else argv)
+    for candidate in CANDIDATE_PITCHES.values():
         validate_pitch(candidate)
 
     pitch = CANDIDATE_PITCHES[SELECTED_KEY]
     validate_pitch(pitch)
 
-    out_dir = Path(os.environ.get("OUTPUT_DIR", "/output"))
+    out_dir = resolve_output_dir(args)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "entry.txt"
     out_path.write_bytes(pitch.encode("utf-8"))
@@ -77,6 +97,8 @@ def main() -> None:
 if __name__ == "__main__":
     if "--audit" in sys.argv:
         for k, v in CANDIDATE_PITCHES.items():
-            print(f"{k:20s} | chars={len(v):3d} | bytes={len(v.encode('utf-8')):3d} | {v}")
+            validate_pitch(v)
+            mark = "*" if k == SELECTED_KEY else " "
+            print(f"{mark} {k:20s} | chars={len(v):3d} | bytes={len(v.encode('utf-8')):3d} | {v}")
     else:
         main()
